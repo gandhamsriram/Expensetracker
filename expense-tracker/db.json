@@ -1,0 +1,59 @@
+{
+  "transactions": [
+    {
+      "date": "2025-11-10",
+      "type": "expense",
+      "category": "Travel",
+      "amount": 10000,
+      "notes": "",
+      "id": "t-bf754bda-7a54-40b0-9418-6a35624068e7",
+      "userId": "ckm@gmail.com"
+    },
+    {
+      "date": "2025-11-11",
+      "type": "income",
+      "category": "Freelance",
+      "amount": 10000,
+      "notes": "",
+      "id": "t-4c549032-ff69-4f56-b2fa-0f3ebb1b7b06",
+      "userId": "ckm@gmail.com"
+    },
+    {
+      "date": "2025-11-21",
+      "type": "expense",
+      "category": "Food",
+      "amount": 10000,
+      "notes": "",
+      "id": "t-ddea8bfc-b2df-4bec-9d4b-edebc2759f8e",
+      "userId": "ckm@gmail.com"
+    }
+  ],
+  "budgets": [
+    {
+      "category": "Food",
+      "limit": 6000,
+      "userId": "ckm@gmail.com",
+      "id": "b-b1fe8a2e-743c-4383-be2c-e13f12a41377"
+    }
+  ],
+  "users": [
+    {
+      "name": "ck",
+      "email": "ckm@gmail.com",
+      "password": "neelima13",
+      "id": 1
+    },
+    {
+      "name": "ck",
+      "email": "chinnikrishnamakineni@gmail.com",
+      "password": "neelima13",
+      "id": 2
+    },
+    {
+      "name": "vishanth",
+      "email": "vishanthlynn60@gmail.com",
+      "password": "11111111",
+      "id": 3
+    }
+  ]
+}
