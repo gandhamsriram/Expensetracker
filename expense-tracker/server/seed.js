@@ -1,0 +1,68 @@
+import 'dotenv/config'
+import fs from 'fs'
+import path from 'path'
+import mongoose from 'mongoose'
+import bcrypt from 'bcryptjs'
+import {
+  User,
+  Transaction,
+  Budget,
+  SavingsGoal,
+  RecurringTransaction,
+  Bill,
+  Subscription,
+  CustomCategory,
+  NotificationState,
+  UserPreference,
+} from './models.js'
+
+async function seed() {
+  if (!process.env.MONGO_URI) {
+    console.error('Missing MONGO_URI in server/.env')
+    process.exit(1)
+  }
+  const dbPath = path.resolve(process.cwd(), '../db.json')
+  const raw = JSON.parse(fs.readFileSync(dbPath, 'utf-8'))
+
+  await mongoose.connect(process.env.MONGO_URI)
+  console.log('Connected to MongoDB Atlas for migration...')
+
+  for (const u of raw.users || []) {
+    const email = u.email.toLowerCase().trim()
+    const exists = await User.findOne({ email })
+    if (!exists) {
+      const hashedPassword = await bcrypt.hash(u.password, 10)
+      await User.create({ name: u.name, email, password: hashedPassword })
+      console.log(`Migrated user: ${email}`)
+    }
+  }
+
+  const migrate = async (Model, items = [], label) => {
+    let added = 0
+    for (const item of items) {
+      const doc = { ...item }
+      delete doc.id
+      await Model.create(doc)
+      added += 1
+    }
+    console.log(`Migrated ${added} ${label}`)
+  }
+
+  await migrate(Transaction, raw.transactions, 'transactions')
+  await migrate(Budget, raw.budgets, 'budgets')
+  await migrate(SavingsGoal, raw.savingsGoals, 'savingsGoals')
+  await migrate(RecurringTransaction, raw.recurringTransactions, 'recurringTransactions')
+  await migrate(Bill, raw.bills, 'bills')
+  await migrate(Subscription, raw.subscriptions, 'subscriptions')
+  await migrate(CustomCategory, raw.customCategories, 'customCategories')
+  await migrate(NotificationState, raw.notificationStates, 'notificationStates')
+  await migrate(UserPreference, raw.userPreferences, 'userPreferences')
+
+  await mongoose.disconnect()
+  console.log('Seed migration complete.')
+}
+
+seed().catch((err) => {
+  console.error('Seed failed:', err)
+  process.exit(1)
+})
