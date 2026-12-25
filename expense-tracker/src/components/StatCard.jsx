@@ -1,54 +1,59 @@
-import React from 'react';
-import { motion } from 'framer-motion';
-import { TrendingUp, TrendingDown } from 'lucide-react';
+import React from 'react'
+import { motion } from 'framer-motion'
+import { TrendingUp, TrendingDown } from 'lucide-react'
 
-const StatCard = ({ title, value, icon: Icon, trend, color, delay = 0 }) => {
-  const isPositive = trend > 0;
+const colorMap = {
+  blue: 'from-blue-500 to-indigo-600 shadow-blue-500/20',
+  green: 'from-emerald-500 to-teal-600 shadow-emerald-500/20',
+  red: 'from-rose-500 to-pink-600 shadow-rose-500/20',
+  purple: 'from-violet-500 to-purple-600 shadow-violet-500/20',
+  amber: 'from-amber-500 to-orange-600 shadow-amber-500/20',
+}
 
-  const colorMap = {
-    blue: 'from-blue-500 to-blue-600',
-    green: 'from-emerald-500 to-emerald-600',
-    red: 'from-rose-500 to-rose-600',
-    purple: 'from-violet-500 to-violet-600',
-  };
-
-  const shadowMap = {
-    blue: 'shadow-blue-500/20',
-    green: 'shadow-emerald-500/20',
-    red: 'shadow-rose-500/20',
-    purple: 'shadow-violet-500/20',
-  };
+export default function StatCard({
+  title,
+  value,
+  subtitle,
+  icon: Icon,
+  trend,
+  color = 'blue',
+  delay = 0,
+}) {
+  const hasTrend = typeof trend === 'number' && !Number.isNaN(trend)
+  const isPositive = trend >= 0
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
+      initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ delay, duration: 0.4 }}
-      className="glass-card p-6 rounded-2xl relative overflow-hidden group"
+      transition={{ delay, duration: 0.35 }}
+      className="glass-card p-6 rounded-2xl relative overflow-hidden group border border-white/10"
     >
-      <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity duration-300">
-        <Icon className="w-24 h-24" />
+      <div className="absolute -top-2 -right-2 p-4 opacity-5 group-hover:opacity-10 transition-opacity duration-300 pointer-events-none">
+        {Icon && <Icon className="w-24 h-24" />}
       </div>
 
       <div className="relative z-10">
         <div className="flex justify-between items-start mb-4">
-          <div className={`p-3 rounded-xl bg-gradient-to-br ${colorMap[color]} shadow-lg ${shadowMap[color]}`}>
-            <Icon className="w-6 h-6 text-white" />
+          <div className={`p-3 rounded-xl bg-gradient-to-br shadow-lg ${colorMap[color] || colorMap.blue}`}>
+            {Icon && <Icon className="w-5 h-5 text-white" />}
           </div>
-          {trend && (
-            <div className={`flex items-center gap-1 px-2 py-1 rounded-lg text-sm font-medium ${isPositive ? 'bg-emerald-500/10 text-emerald-400' : 'bg-rose-500/10 text-rose-400'
-              }`}>
-              {isPositive ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
+          {hasTrend && (
+            <div
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold ${
+                isPositive ? 'bg-emerald-500/15 text-emerald-300' : 'bg-rose-500/15 text-rose-300'
+              }`}
+            >
+              {isPositive ? <TrendingUp className="w-3.5 h-3.5" /> : <TrendingDown className="w-3.5 h-3.5" />}
               <span>{Math.abs(trend)}%</span>
             </div>
           )}
         </div>
 
-        <h3 className="text-slate-400 text-sm font-medium mb-1">{title}</h3>
-        <p className="text-2xl font-bold text-white">{value}</p>
+        <h3 className="text-slate-400 text-xs font-medium uppercase tracking-wider mb-1">{title}</h3>
+        <p className="text-2xl font-bold text-white tracking-tight">{value}</p>
+        {subtitle && <p className="mt-1 text-xs text-slate-400">{subtitle}</p>}
       </div>
     </motion.div>
-  );
-};
-
-export default StatCard;
+  )
+}

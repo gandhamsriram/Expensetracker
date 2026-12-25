@@ -1,94 +1,527 @@
-import React from 'react';
-import { motion } from 'framer-motion';
-import { DollarSign, Wallet, CreditCard, TrendingUp } from 'lucide-react';
-import StatCard from '../components/StatCard';
-import TransactionsTable from '../components/TransactionsTable';
-import BudgetProgress from '../components/BudgetProgress';
+import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import {
+  ArrowRight,
+  Calendar,
+  CreditCard,
+  DollarSign,
+  Plus,
+  Target,
+  TrendingDown,
+  TrendingUp,
+  Wallet,
+} from 'lucide-react'
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
+import { toast } from 'react-toastify'
+import { useAuth } from '../context/AuthContext.jsx'
+import { useFinance } from '../context/FinanceContext.jsx'
+import StatCard from '../components/StatCard.jsx'
+import TransactionsTable from '../components/TransactionsTable.jsx'
+import BudgetProgress from '../components/BudgetProgress.jsx'
+import TransactionModal from '../components/TransactionModal.jsx'
+import { formatCurrency } from '../utils/format.js'
+import { filterTransactionsByRange, getDateRangeBounds, getMonthLabel } from '../utils/export.js'
+import { CATEGORY_EMOJI } from '../constants.js'
 
-const Dashboard = () => {
-  // Mock data - replace with real data from context
-  const stats = [
-    { title: 'Total Balance', value: '$24,562.00', icon: Wallet, trend: 12.5, color: 'blue' },
-    { title: 'Income', value: '$8,240.00', icon: DollarSign, trend: 5.2, color: 'green' },
-    { title: 'Expenses', value: '$3,450.00', icon: CreditCard, trend: -2.4, color: 'red' },
-    { title: 'Savings', value: '$4,790.00', icon: TrendingUp, trend: 8.1, color: 'purple' },
-  ];
+const CHART_COLORS = ['#6366f1', '#a855f7', '#ec4899', '#10b981', '#f59e0b', '#06b6d4', '#f43f5e']
 
-  const recentTransactions = [
-    { id: 1, title: 'Apple Store', description: 'iPhone 15 Pro', amount: 999.00, type: 'expense', category: 'Gadgets', date: '2024-03-15' },
-    { id: 2, title: 'Freelance Work', description: 'Website Design', amount: 2500.00, type: 'income', category: 'Freelance', date: '2024-03-14' },
-    { id: 3, title: 'Netflix', description: 'Monthly Subscription', amount: 15.99, type: 'expense', category: 'Entertainment', date: '2024-03-13' },
-    { id: 4, title: 'Grocery Store', description: 'Weekly Groceries', amount: 120.50, type: 'expense', category: 'Food', date: '2024-03-12' },
-  ];
+export default function Dashboard() {
+  const { currentUser } = useAuth()
+  const {
+    transactions,
+    budgetProgress,
+    savingsGoals,
+    currentMonthSummary,
+    addTransaction,
+    updateTransaction,
+    deleteTransaction,
+    isLoading,
+  } = useFinance()
 
-  const budgets = [
-    { category: 'Entertainment', spent: 450, limit: 1000, color: 'purple' },
-    { category: 'Food & Dining', spent: 850, limit: 1200, color: 'orange' },
-    { category: 'Shopping', spent: 1200, limit: 2000, color: 'blue' },
-    { category: 'Transportation', spent: 300, limit: 500, color: 'green' },
-  ];
+  const [rangeKey, setRangeKey] = useState('all')
+  const [customFrom, setCustomFrom] = useState('')
+  const [customTo, setCustomTo] = useState('')
+  const [modalOpen, setModalOpen] = useState(false)
+  const [editingTx, setEditingTx] = useState(null)
+
+  const filteredTransactions = useMemo(() => {
+    const { from, to } = getDateRangeBounds(rangeKey, customFrom, customTo)
+    return filterTransactionsByRange(transactions, from, to)
+  }, [transactions, rangeKey, customFrom, customTo])
+
+  const periodTotals = useMemo(() => {
+    const income = filteredTransactions
+      .filter((t) => t.type === 'income')
+      .reduce((s, t) => s + Number(t.amount || 0), 0)
+    const expenses = filteredTransactions
+      .filter((t) => t.type === 'expense')
+      .reduce((s, t) => s + Number(t.amount || 0), 0)
+    return { income, expenses, balance: income - expenses }
+  }, [filteredTransactions])
+
+  const monthlyChartData = useMemo(() => {
+    const grouped = {}
+    filteredTransactions.forEach((t) => {
+      if (!t.date) return
+      const key = t.date.slice(0, 7)
+      if (!grouped[key]) {
+        grouped[key] = { month: key, label: getMonthLabel(key), income: 0, expenses: 0 }
+      }
+      if (t.type === 'income') grouped[key].income += Number(t.amount || 0)
+      else grouped[key].expenses += Number(t.amount || 0)
+    })
+    return Object.values(grouped).sort((a, b) => a.month.localeCompare(b.month))
+  }, [filteredTransactions])
+
+  const categoryChartData = useMemo(() => {
+    const map = {}
+    filteredTransactions
+      .filter((t) => t.type === 'expense')
+      .forEach((t) => {
+        map[t.category] = (map[t.category] || 0) + Number(t.amount || 0)
+      })
+    return Object.entries(map)
+      .map(([name, value]) => ({ name, value }))
+      .sort((a, b) => b.value - a.value)
+  }, [filteredTransactions])
+
+  const recentTransactions = useMemo(() => {
+    return [...filteredTransactions]
+      .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
+      .slice(0, 5)
+  }, [filteredTransactions])
+
+  const handleSaveTransaction = async (data) => {
+    if (editingTx) {
+      await updateTransaction(data)
+      toast.success('Transaction updated!')
+    } else {
+      await addTransaction(data)
+      toast.success('Transaction added!')
+    }
+    setEditingTx(null)
+  }
+
+  const handleDeleteTransaction = async (tx) => {
+    const label = tx.title || tx.category
+    if (!window.confirm(`Delete transaction "${label}" (${formatCurrency(tx.amount)})?`)) return
+    try {
+      await deleteTransaction(tx.id)
+      toast.success('Transaction deleted!')
+    } catch {
+      toast.error('Failed to delete transaction.')
+    }
+  }
+
+  if (isLoading) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center">
+        <div className="text-center">
+          <div className="mx-auto mb-3 h-9 w-9 animate-spin rounded-full border-4 border-indigo-500 border-r-transparent" />
+          <p className="text-sm text-slate-400">Loading your financial data...</p>
+        </div>
+      </div>
+    )
+  }
 
   return (
-    <div className="space-y-8">
-      {/* Header */}
-      <div className="flex justify-between items-center">
+    <div className="space-y-6">
+      {/* Header & Controls */}
+      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-white">Dashboard</h1>
-          <p className="text-slate-400 mt-1">Welcome back, here's your financial overview.</p>
-        </div>
-        <button className="glass-button px-6 py-2.5 rounded-xl font-medium">
-          + Add Transaction
-        </button>
-      </div>
-
-      {/* Stats Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        {stats.map((stat, index) => (
-          <StatCard key={index} {...stat} delay={index * 0.1} />
-        ))}
-      </div>
-
-      {/* Main Content Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Transactions Section */}
-        <div className="lg:col-span-2">
-          <TransactionsTable transactions={recentTransactions} />
+          <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">Dashboard</h1>
+          <p className="text-slate-400 text-sm mt-1">
+            Live financial overview for <span className="text-slate-200 font-medium">{currentUser?.name || 'your account'}</span>.
+          </p>
         </div>
 
-        {/* Right Sidebar */}
-        <div className="space-y-8">
-          {/* Budget Progress */}
-          <motion.div
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.4 }}
-            className="glass-panel p-6 rounded-2xl"
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-slate-900/70 px-3 py-2">
+            <Calendar className="h-4 w-4 text-slate-400" />
+            <select
+              value={rangeKey}
+              onChange={(e) => setRangeKey(e.target.value)}
+              className="bg-transparent text-sm text-slate-200 focus:outline-none [&>option]:bg-slate-900"
+            >
+              <option value="all">All Time</option>
+              <option value="current_month">Current Month</option>
+              <option value="previous_month">Previous Month</option>
+              <option value="last_3_months">Last 3 Months</option>
+              <option value="last_6_months">Last 6 Months</option>
+              <option value="current_year">This Year</option>
+              <option value="custom">Custom Range</option>
+            </select>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setEditingTx(null)
+              setModalOpen(true)
+            }}
+            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 hover:from-indigo-500 hover:to-purple-500 transition active:scale-95"
           >
-            <h2 className="text-xl font-bold text-white mb-6">Monthly Budgets</h2>
-            <div className="space-y-6">
-              {budgets.map((budget, index) => (
-                <BudgetProgress key={index} {...budget} />
+            <Plus className="h-4 w-4" />
+            Add Transaction
+          </button>
+        </div>
+      </div>
+
+      {rangeKey === 'custom' && (
+        <div className="glass-panel rounded-2xl p-4 flex flex-wrap items-center gap-4 border border-white/10 text-sm">
+          <label className="flex items-center gap-2 text-slate-300">
+            From
+            <input
+              type="date"
+              value={customFrom}
+              onChange={(e) => setCustomFrom(e.target.value)}
+              className="glass-input rounded-lg px-3 py-1.5 text-sm [color-scheme:dark]"
+            />
+          </label>
+          <label className="flex items-center gap-2 text-slate-300">
+            To
+            <input
+              type="date"
+              value={customTo}
+              onChange={(e) => setCustomTo(e.target.value)}
+              className="glass-input rounded-lg px-3 py-1.5 text-sm [color-scheme:dark]"
+            />
+          </label>
+        </div>
+      )}
+
+      {/* 4 Dynamic Stat Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+        <StatCard
+          title="Total Balance"
+          value={formatCurrency(periodTotals.balance)}
+          subtitle={rangeKey === 'all' ? 'Income minus expenses' : 'Selected period net'}
+          icon={Wallet}
+          color="blue"
+          delay={0}
+        />
+        <StatCard
+          title="Total Income"
+          value={formatCurrency(periodTotals.income)}
+          subtitle={`${filteredTransactions.filter((t) => t.type === 'income').length} income entries`}
+          icon={DollarSign}
+          color="green"
+          delay={0.05}
+        />
+        <StatCard
+          title="Total Expenses"
+          value={formatCurrency(periodTotals.expenses)}
+          subtitle={`${filteredTransactions.filter((t) => t.type === 'expense').length} expense entries`}
+          icon={CreditCard}
+          color="red"
+          delay={0.1}
+        />
+        <StatCard
+          title="Monthly Savings"
+          value={formatCurrency(currentMonthSummary.savings)}
+          subtitle={currentMonthSummary.monthLabel}
+          icon={TrendingUp}
+          trend={
+            currentMonthSummary.previousSavings !== 0 || currentMonthSummary.savings !== 0
+              ? currentMonthSummary.savingsChange
+              : undefined
+          }
+          color="purple"
+          delay={0.15}
+        />
+      </div>
+
+      {/* Monthly Financial Summary Banner */}
+      <div className="glass-panel rounded-2xl p-5 sm:p-6 border border-white/10">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <h2 className="text-lg font-bold text-white">
+            Monthly Summary — {currentMonthSummary.monthLabel}
+          </h2>
+          <Link
+            to="/summary"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-400 hover:text-indigo-300"
+          >
+            Full Analytics
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
+          <div className="rounded-xl bg-white/[0.03] border border-white/5 p-3.5">
+            <p className="text-xs text-slate-400">Income vs Prev Month</p>
+            <p className="mt-1 text-lg font-bold text-emerald-400">
+              {formatCurrency(currentMonthSummary.income)}
+            </p>
+            <p className="mt-0.5 text-[11px] text-slate-400 inline-flex items-center gap-1">
+              {currentMonthSummary.incomeChange >= 0 ? (
+                <TrendingUp className="h-3 w-3 text-emerald-400" />
+              ) : (
+                <TrendingDown className="h-3 w-3 text-rose-400" />
+              )}
+              {currentMonthSummary.incomeChange >= 0 ? '+' : ''}
+              {currentMonthSummary.incomeChange}% vs {currentMonthSummary.previousMonthLabel}
+            </p>
+          </div>
+
+          <div className="rounded-xl bg-white/[0.03] border border-white/5 p-3.5">
+            <p className="text-xs text-slate-400">Expenses vs Prev Month</p>
+            <p className="mt-1 text-lg font-bold text-rose-300">
+              {formatCurrency(currentMonthSummary.expenses)}
+            </p>
+            <p className="mt-0.5 text-[11px] text-slate-400 inline-flex items-center gap-1">
+              {currentMonthSummary.expensesChange <= 0 ? (
+                <TrendingDown className="h-3 w-3 text-emerald-400" />
+              ) : (
+                <TrendingUp className="h-3 w-3 text-rose-400" />
+              )}
+              {currentMonthSummary.expensesChange >= 0 ? '+' : ''}
+              {currentMonthSummary.expensesChange}% vs {currentMonthSummary.previousMonthLabel}
+            </p>
+          </div>
+
+          <div className="rounded-xl bg-white/[0.03] border border-white/5 p-3.5">
+            <p className="text-xs text-slate-400">Net Savings</p>
+            <p
+              className={`mt-1 text-lg font-bold ${
+                currentMonthSummary.savings >= 0 ? 'text-indigo-300' : 'text-rose-400'
+              }`}
+            >
+              {formatCurrency(currentMonthSummary.savings)}
+            </p>
+            <p className="mt-0.5 text-[11px] text-slate-400">
+              Prev: {formatCurrency(currentMonthSummary.previousSavings)}
+            </p>
+          </div>
+
+          <div className="rounded-xl bg-white/[0.03] border border-white/5 p-3.5">
+            <p className="text-xs text-slate-400">Highest Spending Category</p>
+            {currentMonthSummary.highestCategory ? (
+              <>
+                <p className="mt-1 text-lg font-bold text-white truncate">
+                  {CATEGORY_EMOJI[currentMonthSummary.highestCategory.category] || ''}{' '}
+                  {currentMonthSummary.highestCategory.category}
+                </p>
+                <p className="mt-0.5 text-[11px] text-amber-300">
+                  {formatCurrency(currentMonthSummary.highestCategory.amount)}
+                </p>
+              </>
+            ) : (
+              <p className="mt-2 text-xs text-slate-500">No expenses this month yet</p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Charts Row */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-7 glass-panel rounded-2xl p-6 border border-white/10">
+          <div className="mb-4">
+            <h2 className="text-lg font-bold text-white">Income vs Expenses</h2>
+            <p className="text-xs text-slate-400">Monthly comparison from your saved transactions</p>
+          </div>
+          {monthlyChartData.length === 0 ? (
+            <div className="h-64 flex items-center justify-center rounded-xl border border-dashed border-white/10 text-sm text-slate-500">
+              Add transactions to see your monthly Income vs Expense chart.
+            </div>
+          ) : (
+            <div className="h-64 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={monthlyChartData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
+                  <XAxis dataKey="label" stroke="#94a3b8" fontSize={12} />
+                  <YAxis stroke="#94a3b8" fontSize={12} />
+                  <Tooltip
+                    formatter={(val) => formatCurrency(val)}
+                    contentStyle={{
+                      backgroundColor: '#0f172a',
+                      border: '1px solid rgba(255,255,255,0.12)',
+                      borderRadius: '12px',
+                      color: '#f8fafc',
+                    }}
+                  />
+                  <Bar dataKey="income" name="Income" fill="#10b981" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="expenses" name="Expenses" fill="#f43f5e" radius={[6, 6, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </div>
+
+        <div className="lg:col-span-5 glass-panel rounded-2xl p-6 border border-white/10">
+          <div className="mb-4">
+            <h2 className="text-lg font-bold text-white">Expense Breakdown</h2>
+            <p className="text-xs text-slate-400">Spending distribution by category</p>
+          </div>
+          {categoryChartData.length === 0 ? (
+            <div className="h-64 flex items-center justify-center rounded-xl border border-dashed border-white/10 text-sm text-slate-500">
+              Add expense transactions to visualize categories.
+            </div>
+          ) : (
+            <div className="h-64 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={categoryChartData}
+                    dataKey="value"
+                    nameKey="name"
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={55}
+                    outerRadius={85}
+                    paddingAngle={3}
+                  >
+                    {categoryChartData.map((entry, idx) => (
+                      <Cell key={entry.name} fill={CHART_COLORS[idx % CHART_COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    formatter={(val) => formatCurrency(val)}
+                    contentStyle={{
+                      backgroundColor: '#0f172a',
+                      border: '1px solid rgba(255,255,255,0.12)',
+                      borderRadius: '12px',
+                      color: '#f8fafc',
+                    }}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+          {categoryChartData.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-slate-300">
+              {categoryChartData.slice(0, 5).map((item, idx) => (
+                <span key={item.name} className="inline-flex items-center gap-1.5">
+                  <span
+                    className="h-2.5 w-2.5 rounded-full"
+                    style={{ backgroundColor: CHART_COLORS[idx % CHART_COLORS.length] }}
+                  />
+                  {item.name}
+                </span>
               ))}
             </div>
-          </motion.div>
-
-          {/* Quick Transfer or other widgets could go here */}
-          <motion.div
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.5 }}
-            className="glass-card p-6 rounded-2xl bg-gradient-to-br from-indigo-600 to-purple-700 border-none"
-          >
-            <h3 className="text-lg font-bold text-white mb-2">Pro Plan</h3>
-            <p className="text-indigo-100 text-sm mb-4">Unlock advanced analytics and unlimited budgets.</p>
-            <button className="w-full bg-white text-indigo-600 py-2 rounded-xl font-bold text-sm hover:bg-indigo-50 transition-colors">
-              Upgrade Now
-            </button>
-          </motion.div>
+          )}
         </div>
       </div>
-    </div>
-  );
-};
 
-export default Dashboard;
+      {/* Main Content Grid: Recent Transactions + Budgets/Goals Sidebar */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-8">
+          <TransactionsTable
+            title="Recent Transactions"
+            transactions={recentTransactions}
+            showControls={false}
+            onEdit={(tx) => {
+              setEditingTx(tx)
+              setModalOpen(true)
+            }}
+            onDelete={handleDeleteTransaction}
+            emptyMessage="No transactions yet. Click 'Add Transaction' to record your first income or expense."
+            headerAction={
+              <Link
+                to="/transactions"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-400 hover:text-indigo-300"
+              >
+                View All
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            }
+          />
+        </div>
+
+        <div className="lg:col-span-4 space-y-6">
+          {/* Monthly Budgets */}
+          <div className="glass-panel p-6 rounded-2xl border border-white/10">
+            <div className="flex items-center justify-between mb-5">
+              <h2 className="text-lg font-bold text-white">Budgets</h2>
+              <Link
+                to="/budgets"
+                className="text-xs font-semibold text-indigo-400 hover:text-indigo-300"
+              >
+                Manage
+              </Link>
+            </div>
+            <BudgetProgress compact budgetsOverride={budgetProgress.slice(0, 4)} />
+          </div>
+
+          {/* Savings Goals Preview */}
+          <div className="glass-panel p-6 rounded-2xl border border-white/10">
+            <div className="flex items-center justify-between mb-5">
+              <h2 className="text-lg font-bold text-white flex items-center gap-2">
+                <Target className="h-4 w-4 text-emerald-400" />
+                Savings Goals
+              </h2>
+              <Link
+                to="/goals"
+                className="text-xs font-semibold text-indigo-400 hover:text-indigo-300"
+              >
+                View All
+              </Link>
+            </div>
+
+            {savingsGoals.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-white/15 p-5 text-center">
+                <p className="text-xs text-slate-400 mb-3">No savings goals yet.</p>
+                <Link
+                  to="/goals"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/15"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Create Goal
+                </Link>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {savingsGoals.slice(0, 3).map((goal) => {
+                  const pct =
+                    goal.targetAmount > 0
+                      ? Math.min((goal.currentAmount / goal.targetAmount) * 100, 100)
+                      : 0
+                  return (
+                    <div key={goal.id} className="space-y-1.5">
+                      <div className="flex justify-between text-sm">
+                        <span className="font-medium text-white truncate">{goal.name}</span>
+                        <span className="text-xs font-semibold text-emerald-400">
+                          {pct.toFixed(0)}%
+                        </span>
+                      </div>
+                      <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                      <p className="text-[11px] text-slate-400">
+                        {formatCurrency(goal.currentAmount)} of {formatCurrency(goal.targetAmount)}
+                      </p>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <TransactionModal
+        open={modalOpen}
+        onClose={() => {
+          setModalOpen(false)
+          setEditingTx(null)
+        }}
+        onSubmit={handleSaveTransaction}
+        initialData={editingTx}
+      />
+    </div>
+  )
+}

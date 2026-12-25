@@ -1,191 +1,180 @@
-import { useMemo } from 'react'
+import { AlertTriangle, Calendar, CheckCircle2, Pencil, Trash2 } from 'lucide-react'
 import { toast } from 'react-toastify'
 import { useFinance } from '../context/FinanceContext.jsx'
 import { formatCurrency } from '../utils/format.js'
+import { getMonthLabel } from '../utils/export.js'
 import { CATEGORY_EMOJI } from '../constants.js'
 
-export default function BudgetProgress({ onEdit }) {
+export default function BudgetProgress({ onEdit, compact = false, budgetsOverride }) {
   const { budgetProgress, deleteBudget } = useFinance()
+  const list = budgetsOverride ?? budgetProgress
 
-  const sortedBudgets = useMemo(() => {
-    // Separate "Overall Budget" if it exists, otherwise create one from all budgets
-    const overall = budgetProgress.find((b) => b.category === 'Overall Budget')
-    const others = budgetProgress.filter((b) => b.category !== 'Overall Budget')
-    
-    if (overall) {
-      return [overall, ...others.sort((a, b) => a.category.localeCompare(b.category))]
+  const sorted = [...list].sort((a, b) => b.percentage - a.percentage)
+
+  const handleDelete = async (budget) => {
+    const label = budget.month ? `${budget.category} (${getMonthLabel(budget.month)})` : budget.category
+    if (!window.confirm(`Are you sure you want to delete the budget for ${label}?`)) return
+    try {
+      await deleteBudget(budget.id)
+      toast.success('Budget deleted successfully!')
+    } catch (error) {
+      console.error('Failed to delete budget:', error)
+      toast.error('Failed to delete budget. Please try again.')
     }
-    return [...others.sort((a, b) => a.category.localeCompare(b.category))]
-  }, [budgetProgress])
-
-  const getStatus = (budget) => {
-    const percentage = budget.percentage
-    if (percentage > 100) return { label: 'Over Budget', color: 'red', icon: '⚠️' }
-    if (percentage > 80) return { label: 'Warning', color: 'yellow', icon: '⚠️' }
-    return { label: 'On Track', color: 'green', icon: '✓' }
   }
 
-  const getHeaderColor = (budget) => {
-    if (budget.category === 'Overall Budget') return 'bg-slate-700 dark:bg-slate-800'
-    const status = getStatus(budget)
-    if (status.color === 'yellow') return 'bg-orange-500 dark:bg-orange-600'
-    if (status.color === 'red') return 'bg-red-500 dark:bg-red-600'
-    return 'bg-slate-200 dark:bg-slate-700'
+  if (sorted.length === 0) {
+    return (
+      <div className="rounded-2xl border border-dashed border-white/15 bg-white/[0.02] p-8 text-center text-sm text-slate-400">
+        No budgets created yet. Create a monthly budget to monitor your spending limits.
+      </div>
+    )
   }
 
   return (
-    <div className="grid gap-4 md:grid-cols-2">
-      {sortedBudgets.map((budget) => {
-        const remaining = Math.max(budget.limit - budget.spent, 0)
-        const status = getStatus(budget)
-        const progressColor =
-          status.color === 'red'
-            ? 'bg-red-500'
-            : status.color === 'yellow'
-              ? 'bg-yellow-500'
-              : 'bg-green-500'
+    <div className={compact ? 'space-y-4' : 'grid gap-5 md:grid-cols-2 xl:grid-cols-3'}>
+      {sorted.map((budget) => {
+        const pct = Number(budget.percentage || 0)
+        const isExceeded = pct > 100
+        const isWarning = !isExceeded && pct >= 80
+        const barColor = isExceeded
+          ? 'from-rose-500 to-red-600'
+          : isWarning
+            ? 'from-amber-400 to-orange-500'
+            : 'from-emerald-400 to-teal-500'
+
+        const statusBadge = isExceeded
+          ? { label: 'Budget Exceeded', cls: 'bg-rose-500/15 text-rose-300 border-rose-500/30', icon: AlertTriangle }
+          : isWarning
+            ? { label: 'Approaching Limit', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/30', icon: AlertTriangle }
+            : { label: 'On Track', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30', icon: CheckCircle2 }
+
+        const StatusIcon = statusBadge.icon
+        const remaining = budget.limit - budget.spent
+
+        if (compact) {
+          return (
+            <div key={budget.id} className="space-y-2">
+              <div className="flex items-center justify-between text-sm">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span>{CATEGORY_EMOJI[budget.category] || '📊'}</span>
+                  <span className="font-medium text-white truncate">{budget.category}</span>
+                </div>
+                <span
+                  className={`text-xs font-semibold ${
+                    isExceeded ? 'text-rose-400' : isWarning ? 'text-amber-300' : 'text-emerald-400'
+                  }`}
+                >
+                  {pct.toFixed(0)}%
+                </span>
+              </div>
+              <div className="h-2 w-full rounded-full bg-slate-800 overflow-hidden">
+                <div
+                  className={`h-full rounded-full bg-gradient-to-r ${barColor} transition-all duration-500`}
+                  style={{ width: `${Math.min(pct, 100)}%` }}
+                />
+              </div>
+              <div className="flex justify-between text-[11px] text-slate-400">
+                <span>Spent: {formatCurrency(budget.spent)}</span>
+                <span>Limit: {formatCurrency(budget.limit)}</span>
+              </div>
+            </div>
+          )
+        }
 
         return (
           <div
             key={budget.id}
-            className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:shadow-md dark:border-slate-800 dark:bg-slate-950"
+            className={`glass-panel rounded-2xl p-6 border transition ${
+              isExceeded
+                ? 'border-rose-500/35'
+                : isWarning
+                  ? 'border-amber-500/30'
+                  : 'border-white/10'
+            }`}
           >
-            {/* Header with colored background */}
-            <div className={`${getHeaderColor(budget)} px-5 py-3`}>
-              <div className="flex items-center justify-between">
-                <div>
-                  <h4 className="text-base font-semibold text-white">{budget.category}</h4>
-                  <p className="text-xs text-white/80">Monthly Limit</p>
+            <div className="flex items-start justify-between gap-3 mb-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/5 border border-white/10 text-xl">
+                  {CATEGORY_EMOJI[budget.category] || '📊'}
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="min-w-0">
+                  <h3 className="font-bold text-white truncate">{budget.category}</h3>
+                  <p className="flex items-center gap-1 text-xs text-slate-400 mt-0.5">
+                    <Calendar className="h-3 w-3" />
+                    {budget.month ? getMonthLabel(budget.month) : 'All Months'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1">
+                {onEdit && (
                   <button
                     type="button"
-                    onClick={() => onEdit?.(budget)}
-                    className="rounded p-1.5 text-white/80 transition hover:bg-white/20 hover:text-white"
+                    onClick={() => onEdit(budget)}
+                    className="p-2 rounded-lg text-slate-400 hover:text-indigo-300 hover:bg-indigo-500/15 transition"
                     title="Edit budget"
                   >
-                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
-                      />
-                    </svg>
+                    <Pencil className="h-4 w-4" />
                   </button>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      if (confirm(`Are you sure you want to delete the budget for ${budget.category}?`)) {
-                        try {
-                          await deleteBudget(budget.id)
-                          toast.success('Budget deleted successfully!', {
-                            icon: '🗑️',
-                          })
-                        } catch (error) {
-                          console.error('Failed to delete budget:', error)
-                          if (error.code === 'ERR_NETWORK' || error.code === 'ECONNREFUSED') {
-                            toast.error('Cannot connect to server. Please start JSON-Server.', {
-                              icon: '⚠️',
-                            })
-                          } else {
-                            toast.error('Failed to delete budget. Please try again.', {
-                              icon: '✕',
-                            })
-                          }
-                        }
-                      }
-                    }}
-                    className="rounded p-1.5 text-white/80 transition hover:bg-white/20 hover:text-white"
-                    title="Delete budget"
-                  >
-                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                      />
-                    </svg>
-                  </button>
-                </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => handleDelete(budget)}
+                  className="p-2 rounded-lg text-slate-400 hover:text-rose-300 hover:bg-rose-500/15 transition"
+                  title="Delete budget"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
               </div>
             </div>
 
-            {/* Content */}
-            <div className="p-5">
-              <div className="mb-4">
-                <p className="text-sm text-slate-500 dark:text-slate-400">Budget</p>
-                <p className="mt-1 text-2xl font-semibold text-slate-900 dark:text-white">
-                  {formatCurrency(budget.limit)}
+            <div className="mb-3 flex items-baseline justify-between">
+              <span className="text-2xl font-bold text-white">{formatCurrency(budget.limit)}</span>
+              <span
+                className={`text-sm font-semibold ${
+                  isExceeded ? 'text-rose-400' : isWarning ? 'text-amber-300' : 'text-emerald-400'
+                }`}
+              >
+                {pct.toFixed(1)}% used
+              </span>
+            </div>
+
+            <div className="h-2.5 w-full rounded-full bg-slate-800 overflow-hidden mb-4">
+              <div
+                className={`h-full rounded-full bg-gradient-to-r ${barColor} transition-all duration-500`}
+                style={{ width: `${Math.min(pct, 100)}%` }}
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 text-sm mb-4">
+              <div className="rounded-xl bg-white/[0.03] border border-white/5 p-3">
+                <p className="text-[11px] text-slate-400">Spent</p>
+                <p className="font-semibold text-white mt-0.5">{formatCurrency(budget.spent)}</p>
+              </div>
+              <div className="rounded-xl bg-white/[0.03] border border-white/5 p-3">
+                <p className="text-[11px] text-slate-400">
+                  {remaining >= 0 ? 'Remaining' : 'Over by'}
+                </p>
+                <p
+                  className={`font-semibold mt-0.5 ${
+                    remaining >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                  }`}
+                >
+                  {formatCurrency(Math.abs(remaining))}
                 </p>
               </div>
+            </div>
 
-              <div className="mb-4">
-                <div className="mb-2 flex items-center justify-between text-xs">
-                  <span className="font-medium text-slate-600 dark:text-slate-400">Progress</span>
-                  <span className="font-semibold text-slate-700 dark:text-slate-300">
-                    {budget.percentage.toFixed(1)}%
-                  </span>
-                </div>
-                <div className="h-2.5 rounded-full bg-slate-200 dark:bg-slate-800">
-                  <div
-                    className={`h-full rounded-full ${progressColor} transition-all duration-300`}
-                    style={{ width: `${Math.min(budget.percentage, 100)}%` }}
-                  />
-                </div>
-              </div>
-
-              <div className="mb-4 grid grid-cols-2 gap-4 text-sm">
-                <div>
-                  <p className="text-slate-500 dark:text-slate-400">Spent</p>
-                  <p className="mt-1 font-semibold text-slate-900 dark:text-white">
-                    {formatCurrency(budget.spent)}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-slate-500 dark:text-slate-400">Remaining</p>
-                  <p className="mt-1 font-semibold text-slate-900 dark:text-white">
-                    {formatCurrency(remaining)}
-                  </p>
-                </div>
-              </div>
-
-              {/* Status */}
-              <div className="flex items-center gap-2">
-                <div
-                  className={`flex h-6 w-6 items-center justify-center rounded-full ${
-                    status.color === 'red'
-                      ? 'bg-red-100 dark:bg-red-900/30'
-                      : status.color === 'yellow'
-                        ? 'bg-yellow-100 dark:bg-yellow-900/30'
-                        : 'bg-green-100 dark:bg-green-900/30'
-                  }`}
-                >
-                  <span className="text-xs">{status.icon}</span>
-                </div>
-                <span
-                  className={`text-sm font-medium ${
-                    status.color === 'red'
-                      ? 'text-red-600 dark:text-red-400'
-                      : status.color === 'yellow'
-                        ? 'text-yellow-600 dark:text-yellow-400'
-                        : 'text-green-600 dark:text-green-400'
-                  }`}
-                >
-                  {status.label}
-                </span>
-              </div>
+            <div
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${statusBadge.cls}`}
+            >
+              <StatusIcon className="h-3.5 w-3.5" />
+              {statusBadge.label}
             </div>
           </div>
         )
       })}
-      {sortedBudgets.length === 0 ? (
-        <div className="col-span-full rounded-2xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
-          No budgets yet. Click "Create Budget" to add one.
-        </div>
-      ) : null}
     </div>
   )
 }
-

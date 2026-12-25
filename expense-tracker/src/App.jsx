@@ -5,6 +5,7 @@ import ServerStatusBanner from './components/ServerStatusBanner.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import Transactions from './pages/Transactions.jsx'
 import Budgets from './pages/Budgets.jsx'
+import Goals from './pages/Goals.jsx'
 import Summary from './pages/Summary.jsx'
 import Settings from './pages/Settings.jsx'
 import Home from './pages/Home.jsx'
@@ -28,11 +29,12 @@ export default function App() {
           }
         >
           <Route index element={<Navigate to="/dashboard" replace />} />
+          <Route path="dashboard" element={<Dashboard />} />
           <Route path="transactions" element={<Transactions />} />
           <Route path="budgets" element={<Budgets />} />
+          <Route path="goals" element={<Goals />} />
           <Route path="summary" element={<Summary />} />
           <Route path="settings" element={<Settings />} />
-          <Route path="dashboard" element={<Dashboard />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

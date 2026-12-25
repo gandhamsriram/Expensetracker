@@ -1,29 +1,39 @@
 import { useEffect, useState } from 'react'
+import { Loader2, X } from 'lucide-react'
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, TRANSACTION_TYPES } from '../constants.js'
 import { formatCurrency } from '../utils/format.js'
 
-const initialFormState = {
-  date: '',
-  type: 'expense',
-  category: '',
+const getToday = () => new Date().toISOString().slice(0, 10)
+
+const createInitialState = () => ({
+  title: '',
   amount: '',
-  notes: '',
-}
+  category: '',
+  date: getToday(),
+  type: 'expense',
+  description: '',
+})
 
 export default function TransactionModal({ open, onClose, onSubmit, initialData }) {
-  const [form, setForm] = useState(initialFormState)
+  const [form, setForm] = useState(createInitialState())
+  const [error, setError] = useState('')
+  const [isSaving, setIsSaving] = useState(false)
 
   useEffect(() => {
-    if (initialData) {
-      setForm({
-        date: initialData.date ?? '',
-        type: initialData.type ?? 'expense',
-        category: initialData.category ?? '',
-        amount: initialData.amount ?? '',
-        notes: initialData.notes ?? '',
-      })
-    } else {
-      setForm(initialFormState)
+    if (open) {
+      setError('')
+      if (initialData) {
+        setForm({
+          title: initialData.title || initialData.category || '',
+          amount: initialData.amount ?? '',
+          category: initialData.category || '',
+          date: initialData.date || getToday(),
+          type: initialData.type || 'expense',
+          description: initialData.description || initialData.notes || '',
+        })
+      } else {
+        setForm(createInitialState())
+      }
     }
   }, [initialData, open])
 
@@ -31,136 +41,216 @@ export default function TransactionModal({ open, onClose, onSubmit, initialData 
 
   function handleChange(event) {
     const { name, value } = event.target
-    setForm((prev) => ({
-      ...prev,
-      [name]: name === 'amount' ? Number(value) : value,
-    }))
+    setError('')
+    setForm((prev) => {
+      if (name === 'type') {
+        const nextCats = value === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES
+        const validCat = nextCats.some((c) => c.name === prev.category) ? prev.category : ''
+        return { ...prev, type: value, category: validCat }
+      }
+      return { ...prev, [name]: value }
+    })
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
-    if (!form.date || !form.category || !form.amount) {
+    setError('')
+
+    const numericAmount = Number(form.amount)
+    if (!form.title.trim()) {
+      setError('Please enter a transaction title.')
       return
     }
-    onSubmit({
-      ...initialData,
-      ...form,
-      amount: Number(form.amount),
-    })
-    onClose()
+    if (!form.amount || Number.isNaN(numericAmount) || numericAmount <= 0) {
+      setError('Please enter a valid amount greater than 0.')
+      return
+    }
+    if (!form.category) {
+      setError('Please select a category.')
+      return
+    }
+    if (!form.date) {
+      setError('Please select a transaction date.')
+      return
+    }
+
+    setIsSaving(true)
+    try {
+      await onSubmit({
+        ...(initialData || {}),
+        title: form.title.trim(),
+        amount: numericAmount,
+        category: form.category,
+        date: form.date,
+        type: form.type,
+        description: form.description.trim(),
+        notes: form.description.trim(),
+      })
+      onClose()
+    } catch (err) {
+      console.error('Transaction submit error:', err)
+      setError(
+        err?.code === 'ERR_NETWORK' || err?.code === 'ECONNREFUSED'
+          ? 'Cannot connect to server. Please ensure JSON-Server is running.'
+          : 'Failed to save transaction. Please try again.',
+      )
+    } finally {
+      setIsSaving(false)
+    }
   }
 
-  if (!open) {
-    return null
-  }
+  if (!open) return null
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/50 p-4">
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-950">
-        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-800">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+      <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/15 bg-slate-900 shadow-2xl">
+        <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
           <div>
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+            <h2 className="text-lg font-bold text-white">
               {initialData ? 'Edit Transaction' : 'Add Transaction'}
             </h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              {form.amount ? formatCurrency(form.amount) : 'Provide the transaction details below'}
+            <p className="text-xs text-slate-400 mt-0.5">
+              {form.amount && Number(form.amount) > 0
+                ? `${form.type === 'income' ? '+' : '-'}${formatCurrency(form.amount)}`
+                : 'Fill in the details below to save to your account'}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            className="rounded-xl p-2 text-slate-400 hover:bg-white/10 hover:text-white transition"
+            aria-label="Close modal"
           >
-            ✕
+            <X className="h-5 w-5" />
           </button>
         </div>
-        <form onSubmit={handleSubmit} className="space-y-4 px-6 py-6">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="flex flex-col text-sm font-medium text-slate-600 dark:text-slate-300">
-              Date
-              <input
-                type="date"
-                name="date"
-                value={form.date}
-                onChange={handleChange}
-                className="mt-1 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                required
-              />
-            </label>
-            <label className="flex flex-col text-sm font-medium text-slate-600 dark:text-slate-300">
-              Type
-              <select
-                name="type"
-                value={form.type}
-                onChange={handleChange}
-                className="mt-1 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+
+        <form onSubmit={handleSubmit} className="space-y-4 px-6 py-5" noValidate>
+          {error && (
+            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">
+              {error}
+            </div>
+          )}
+
+          {/* Type Toggle */}
+          <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-950/70 p-1 border border-white/10">
+            {TRANSACTION_TYPES.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => handleChange({ target: { name: 'type', value: option.value } })}
+                className={`rounded-lg py-2.5 text-sm font-semibold transition ${
+                  form.type === option.value
+                    ? option.value === 'income'
+                      ? 'bg-emerald-600 text-white shadow'
+                      : 'bg-rose-600 text-white shadow'
+                    : 'text-slate-400 hover:text-white'
+                }`}
               >
-                {TRANSACTION_TYPES.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+                {option.label}
+              </button>
+            ))}
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="flex flex-col text-sm font-medium text-slate-600 dark:text-slate-300">
-              Category
-              <select
-                name="category"
-                value={form.category}
-                onChange={handleChange}
-                className="mt-1 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                required
-              >
-                <option value="" disabled>
-                  Select category
-                </option>
-                {categories.map((c) => (
-                  <option key={c.name} value={c.name}>
-                    {c.emoji} {c.name}
-                  </option>
-                ))}
-              </select>
+
+          <div>
+            <label htmlFor="tx-title" className="block text-sm font-medium text-slate-300 mb-1.5">
+              Transaction Title *
             </label>
-            <label className="flex flex-col text-sm font-medium text-slate-600 dark:text-slate-300">
-              Amount (₹)
+            <input
+              id="tx-title"
+              type="text"
+              name="title"
+              value={form.title}
+              onChange={handleChange}
+              placeholder="e.g., Monthly Salary, Grocery Shopping"
+              className="w-full glass-input rounded-xl px-4 py-2.5 text-sm focus:outline-none"
+            />
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="tx-amount" className="block text-sm font-medium text-slate-300 mb-1.5">
+                Amount (₹) *
+              </label>
               <input
+                id="tx-amount"
                 type="number"
                 name="amount"
                 value={form.amount}
                 onChange={handleChange}
-                min="0"
-                step="100"
-                className="mt-1 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                required
+                min="1"
+                step="any"
+                placeholder="0"
+                className="w-full glass-input rounded-xl px-4 py-2.5 text-sm focus:outline-none"
               />
-            </label>
+            </div>
+
+            <div>
+              <label htmlFor="tx-date" className="block text-sm font-medium text-slate-300 mb-1.5">
+                Date *
+              </label>
+              <input
+                id="tx-date"
+                type="date"
+                name="date"
+                value={form.date}
+                onChange={handleChange}
+                className="w-full glass-input rounded-xl px-4 py-2.5 text-sm focus:outline-none [color-scheme:dark]"
+              />
+            </div>
           </div>
-          <label className="flex flex-col text-sm font-medium text-slate-600 dark:text-slate-300">
-            Notes
-            <textarea
-              name="notes"
-              value={form.notes}
+
+          <div>
+            <label htmlFor="tx-category" className="block text-sm font-medium text-slate-300 mb-1.5">
+              Category *
+            </label>
+            <select
+              id="tx-category"
+              name="category"
+              value={form.category}
               onChange={handleChange}
-              rows="3"
-              className="mt-1 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-              placeholder="Optional details to remember later"
+              className="w-full glass-input rounded-xl px-4 py-2.5 text-sm focus:outline-none bg-slate-900"
+            >
+              <option value="">Select category</option>
+              {categories.map((c) => (
+                <option key={c.name} value={c.name}>
+                  {c.emoji} {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="tx-desc" className="block text-sm font-medium text-slate-300 mb-1.5">
+              Description (optional)
+            </label>
+            <textarea
+              id="tx-desc"
+              name="description"
+              value={form.description}
+              onChange={handleChange}
+              rows={3}
+              placeholder="Add any extra notes or details..."
+              className="w-full glass-input rounded-xl px-4 py-2.5 text-sm focus:outline-none resize-none"
             />
-          </label>
-          <div className="flex items-center justify-end gap-2 pt-4">
+          </div>
+
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-white/10">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              disabled={isSaving}
+              className="glass-button-secondary rounded-xl px-5 py-2.5 text-sm font-medium"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-primary/90"
+              disabled={isSaving}
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 px-6 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 hover:from-indigo-500 hover:to-purple-500 transition disabled:opacity-60"
             >
-              {initialData ? 'Save changes' : 'Add transaction'}
+              {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
+              {initialData ? 'Save Changes' : 'Add Transaction'}
             </button>
           </div>
         </form>
@@ -168,4 +258,3 @@ export default function TransactionModal({ open, onClose, onSubmit, initialData 
     </div>
   )
 }
-
