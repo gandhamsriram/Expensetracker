@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Loader2, X } from 'lucide-react'
-import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, TRANSACTION_TYPES } from '../constants.js'
+import { TRANSACTION_TYPES } from '../constants.js'
+import { useFinance } from '../context/FinanceContext.jsx'
 import { formatCurrency } from '../utils/format.js'
 
 const getToday = () => new Date().toISOString().slice(0, 10)
@@ -15,6 +16,7 @@ const createInitialState = () => ({
 })
 
 export default function TransactionModal({ open, onClose, onSubmit, initialData }) {
+  const { allExpenseCategories, allIncomeCategories } = useFinance()
   const [form, setForm] = useState(createInitialState())
   const [error, setError] = useState('')
   const [isSaving, setIsSaving] = useState(false)
@@ -37,14 +39,14 @@ export default function TransactionModal({ open, onClose, onSubmit, initialData 
     }
   }, [initialData, open])
 
-  const categories = form.type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES
+  const categories = form.type === 'income' ? allIncomeCategories : allExpenseCategories
 
   function handleChange(event) {
     const { name, value } = event.target
     setError('')
     setForm((prev) => {
       if (name === 'type') {
-        const nextCats = value === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES
+        const nextCats = value === 'income' ? allIncomeCategories : allExpenseCategories
         const validCat = nextCats.some((c) => c.name === prev.category) ? prev.category : ''
         return { ...prev, type: value, category: validCat }
       }

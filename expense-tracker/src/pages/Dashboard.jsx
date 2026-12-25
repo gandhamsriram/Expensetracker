@@ -42,14 +42,23 @@ export default function Dashboard() {
     transactions,
     budgetProgress,
     savingsGoals,
+    bills,
+    financialHealth,
+    spendingInsights,
     currentMonthSummary,
+    settings,
     addTransaction,
     updateTransaction,
     deleteTransaction,
     isLoading,
   } = useFinance()
 
-  const [rangeKey, setRangeKey] = useState('all')
+  const widgets = settings?.widgets || {}
+  const showWidget = (key) => widgets[key] !== false
+
+  const [rangeKey, setRangeKey] = useState(
+    settings?.overviewMode === 'yearly' ? 'current_year' : 'all',
+  )
   const [customFrom, setCustomFrom] = useState('')
   const [customTo, setCustomTo] = useState('')
   const [modalOpen, setModalOpen] = useState(false)
@@ -243,6 +252,7 @@ export default function Dashboard() {
       </div>
 
       {/* Monthly Financial Summary Banner */}
+      {showWidget('summary') && (
       <div className="glass-panel rounded-2xl p-5 sm:p-6 border border-white/10">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
           <h2 className="text-lg font-bold text-white">
@@ -322,8 +332,10 @@ export default function Dashboard() {
           </div>
         </div>
       </div>
+      )}
 
       {/* Charts Row */}
+      {showWidget('charts') && (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-7 glass-panel rounded-2xl p-6 border border-white/10">
           <div className="mb-4">
@@ -413,6 +425,7 @@ export default function Dashboard() {
           )}
         </div>
       </div>
+      )}
 
       {/* Main Content Grid: Recent Transactions + Budgets/Goals Sidebar */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -440,6 +453,48 @@ export default function Dashboard() {
         </div>
 
         <div className="lg:col-span-4 space-y-6">
+          {/* Financial Health Quick Card */}
+          {showWidget('insights') && (
+            <div className="glass-panel p-5 rounded-2xl border border-white/10">
+              <div className="flex items-center justify-between mb-2">
+                <h2 className="text-sm font-bold text-white">Financial Health Score</h2>
+                <Link to="/insights" className="text-xs font-semibold text-indigo-400 hover:text-indigo-300">
+                  Details
+                </Link>
+              </div>
+              <div className="flex items-baseline gap-2">
+                <span className="text-3xl font-bold text-indigo-400">{financialHealth.score}</span>
+                <span className="text-xs text-slate-400">/ 100 · {financialHealth.grade}</span>
+              </div>
+              {spendingInsights.suggestions[0] && (
+                <p className="mt-2 text-xs text-slate-400 leading-snug">{spendingInsights.suggestions[0]}</p>
+              )}
+            </div>
+          )}
+
+          {/* Upcoming Bills Quick Preview */}
+          {showWidget('bills') && bills.filter((b) => b.status !== 'paid').length > 0 && (
+            <div className="glass-panel p-5 rounded-2xl border border-white/10">
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="text-sm font-bold text-white">Upcoming Bills</h2>
+                <Link to="/bills" className="text-xs font-semibold text-indigo-400 hover:text-indigo-300">
+                  Manage
+                </Link>
+              </div>
+              <div className="space-y-2">
+                {bills
+                  .filter((b) => b.status !== 'paid')
+                  .slice(0, 3)
+                  .map((b) => (
+                    <div key={b.id} className="flex items-center justify-between text-xs">
+                      <span className="text-slate-200 truncate">{b.name}</span>
+                      <span className="font-semibold text-amber-300">{formatCurrency(b.amount)}</span>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          )}
+
           {/* Monthly Budgets */}
           <div className="glass-panel p-6 rounded-2xl border border-white/10">
             <div className="flex items-center justify-between mb-5">

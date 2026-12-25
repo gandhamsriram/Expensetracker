@@ -211,7 +211,8 @@ export default function Budgets() {
                 />
                 <Legend />
                 <Bar dataKey="limit" name="Budget Limit" fill="#6366f1" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="spent" name="Actual Spent" fill="#f43f5e" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="spent" name="Current Spent" fill="#f43f5e" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="prevSpent" name="Previous Month" fill="#94a3b8" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>

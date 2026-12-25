@@ -4,25 +4,33 @@
 
 @layer base {
   body {
-    @apply font-sans bg-slate-900 text-slate-100 antialiased selection:bg-indigo-500/30 selection:text-indigo-200;
+    @apply font-sans bg-slate-950 text-slate-100 antialiased selection:bg-indigo-500/30 selection:text-indigo-200 transition-colors duration-200;
     background-image:
-      radial-gradient(circle at 15% 50%, rgba(79, 70, 229, 0.15) 0%, transparent 25%),
-      radial-gradient(circle at 85% 30%, rgba(236, 72, 153, 0.15) 0%, transparent 25%);
+      radial-gradient(circle at 15% 50%, rgba(79, 70, 229, 0.14) 0%, transparent 25%),
+      radial-gradient(circle at 85% 30%, rgba(236, 72, 153, 0.12) 0%, transparent 25%);
     background-attachment: fixed;
+  }
+
+  html[data-theme='light'] body {
+    background-color: #f1f5f9;
+    color: #0f172a;
+    background-image:
+      radial-gradient(circle at 15% 20%, rgba(99, 102, 241, 0.08) 0%, transparent 35%),
+      radial-gradient(circle at 85% 15%, rgba(168, 85, 247, 0.08) 0%, transparent 35%);
   }
 }
 
 @layer components {
   .glass-panel {
-    @apply bg-white/5 backdrop-blur-xl border border-white/10 shadow-xl;
+    @apply bg-slate-900/70 backdrop-blur-xl border border-white/10 shadow-xl;
   }
 
   .glass-card {
-    @apply bg-slate-800/40 backdrop-blur-md border border-white/5 shadow-lg hover:bg-slate-800/60 transition-all duration-300;
+    @apply bg-slate-800/45 backdrop-blur-md border border-white/10 shadow-lg hover:bg-slate-800/65 transition-all duration-300;
   }
 
   .glass-input {
-    @apply bg-slate-900/50 border border-white/10 text-slate-100 placeholder-slate-500 focus:border-indigo-500/50 focus:ring-2 focus:ring-indigo-500/20 transition-all duration-200;
+    @apply bg-slate-900/60 border border-white/10 text-slate-100 placeholder-slate-500 focus:border-indigo-500/60 focus:ring-2 focus:ring-indigo-500/20 transition-all duration-200;
   }
 
   .glass-button {
@@ -34,6 +42,100 @@
   }
 }
 
+/* Light Mode Overrides for cohesive theme switching across all pages */
+html[data-theme='light'] .glass-panel {
+  background-color: rgba(255, 255, 255, 0.92);
+  border-color: rgba(15, 23, 42, 0.09);
+  box-shadow: 0 10px 25px -12px rgba(15, 23, 42, 0.12);
+}
+
+html[data-theme='light'] .glass-card {
+  background-color: rgba(255, 255, 255, 0.95);
+  border-color: rgba(15, 23, 42, 0.08);
+  box-shadow: 0 8px 20px -10px rgba(15, 23, 42, 0.1);
+}
+
+html[data-theme='light'] .glass-card:hover {
+  background-color: #ffffff;
+}
+
+html[data-theme='light'] .glass-input {
+  background-color: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+html[data-theme='light'] .glass-input::placeholder {
+  color: #64748b;
+}
+
+html[data-theme='light'] .glass-button-secondary {
+  background-color: #e2e8f0;
+  color: #1e293b;
+  border-color: #cbd5e1;
+}
+
+html[data-theme='light'] .glass-button-secondary:hover {
+  background-color: #cbd5e1;
+}
+
+html[data-theme='light'] .bg-slate-950,
+html[data-theme='light'] .bg-slate-950\/80,
+html[data-theme='light'] .bg-slate-950\/90,
+html[data-theme='light'] .bg-slate-950\/70 {
+  background-color: #f1f5f9;
+}
+
+html[data-theme='light'] .bg-slate-900,
+html[data-theme='light'] .bg-slate-900\/95,
+html[data-theme='light'] .bg-slate-900\/70,
+html[data-theme='light'] .bg-slate-900\/85 {
+  background-color: #ffffff;
+}
+
+html[data-theme='light'] .bg-slate-800 {
+  background-color: #e2e8f0;
+}
+
+html[data-theme='light'] .bg-white\/5,
+html[data-theme='light'] .bg-white\/\[0\.03\],
+html[data-theme='light'] .bg-white\/\[0\.02\] {
+  background-color: rgba(15, 23, 42, 0.04);
+}
+
+html[data-theme='light'] .text-white {
+  color: #0f172a;
+}
+
+html[data-theme='light'] .text-slate-100,
+html[data-theme='light'] .text-slate-200 {
+  color: #1e293b;
+}
+
+html[data-theme='light'] .text-slate-300 {
+  color: #334155;
+}
+
+html[data-theme='light'] .text-slate-400 {
+  color: #475569;
+}
+
+html[data-theme='light'] .border-white\/10,
+html[data-theme='light'] .border-white\/15,
+html[data-theme='light'] .border-white\/5 {
+  border-color: rgba(15, 23, 42, 0.1);
+}
+
+html[data-theme='light'] .bg-indigo-600 .text-white,
+html[data-theme='light'] .bg-gradient-to-r.from-indigo-600.text-white,
+html[data-theme='light'] .bg-gradient-to-br.from-indigo-500 .text-white,
+html[data-theme='light'] .bg-emerald-600.text-white,
+html[data-theme='light'] .bg-rose-600.text-white,
+html[data-theme='light'] button.bg-gradient-to-r.text-white,
+html[data-theme='light'] a.bg-gradient-to-r.text-white {
+  color: #ffffff !important;
+}
+
 /* Custom Scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
@@ -41,15 +143,15 @@
 }
 
 ::-webkit-scrollbar-track {
-  @apply bg-slate-900;
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  @apply bg-slate-700 rounded-full border-2 border-slate-900;
+  @apply bg-slate-600/60 rounded-full;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  @apply bg-slate-600;
+  @apply bg-slate-500;
 }
 
 /* Toast Customization */
@@ -60,10 +162,13 @@
 
 .Toastify__toast {
   pointer-events: auto;
+  @apply bg-slate-800/95 backdrop-blur-xl border border-white/10 text-slate-100 rounded-xl shadow-2xl !important;
 }
 
-.Toastify__toast {
-  @apply bg-slate-800/90 backdrop-blur-xl border border-white/10 text-slate-100 rounded-xl shadow-2xl !important;
+html[data-theme='light'] .Toastify__toast {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
 }
 
 .Toastify__close-button {

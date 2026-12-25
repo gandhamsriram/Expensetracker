@@ -45,7 +45,7 @@ export default function TransactionsTable({
       if (dateFrom && (tx.date || '') < dateFrom) return false
       if (dateTo && (tx.date || '') > dateTo) return false
       if (q) {
-        const hay = `${tx.title || ''} ${tx.category || ''} ${tx.description || ''} ${tx.notes || ''}`.toLowerCase()
+        const hay = `${tx.title || ''} ${tx.amount ?? ''} ${tx.date || ''} ${tx.category || ''} ${tx.description || ''} ${tx.notes || ''}`.toLowerCase()
         if (!hay.includes(q)) return false
       }
       return true

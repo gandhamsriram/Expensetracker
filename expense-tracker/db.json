@@ -62,5 +62,10 @@
       "id": 4
     }
   ],
-  "savingsGoals": []
+  "savingsGoals": [],
+  "recurringTransactions": [],
+  "bills": [],
+  "subscriptions": [],
+  "customCategories": [],
+  "notificationStates": []
 }
