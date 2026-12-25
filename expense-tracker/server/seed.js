@@ -37,6 +37,44 @@ async function seed() {
     }
   }
 
+  const migrateTransactions = async (items = []) => {
+    let added = 0
+    for (const item of items) {
+      const doc = { ...item, title: item.title || item.category || 'Transaction' }
+      delete doc.id
+      const exists = await Transaction.findOne({
+        userId: doc.userId,
+        date: doc.date,
+        category: doc.category,
+        amount: doc.amount,
+        type: doc.type,
+      })
+      if (!exists) {
+        await Transaction.create(doc)
+        added += 1
+      }
+    }
+    console.log(`Migrated ${added} transactions`)
+  }
+
+  const migrateBudgets = async (items = []) => {
+    let added = 0
+    for (const item of items) {
+      const doc = { ...item }
+      delete doc.id
+      const exists = await Budget.findOne({
+        userId: doc.userId,
+        category: doc.category,
+        month: doc.month || '',
+      })
+      if (!exists) {
+        await Budget.create(doc)
+        added += 1
+      }
+    }
+    console.log(`Migrated ${added} budgets`)
+  }
+
   const migrate = async (Model, items = [], label) => {
     let added = 0
     for (const item of items) {
@@ -48,8 +86,8 @@ async function seed() {
     console.log(`Migrated ${added} ${label}`)
   }
 
-  await migrate(Transaction, raw.transactions, 'transactions')
-  await migrate(Budget, raw.budgets, 'budgets')
+  await migrateTransactions(raw.transactions)
+  await migrateBudgets(raw.budgets)
   await migrate(SavingsGoal, raw.savingsGoals, 'savingsGoals')
   await migrate(RecurringTransaction, raw.recurringTransactions, 'recurringTransactions')
   await migrate(Bill, raw.bills, 'bills')
