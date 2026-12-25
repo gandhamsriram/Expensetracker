@@ -1242,6 +1242,27 @@ export function FinanceProvider({ children }) {
           dispatch({ type: actionTypes.UPSERT_NOTIF_STATE, payload: res || created })
         }
       },
+      clearAllNotifications: async () => {
+        if (!currentUser?.email) return
+        for (const n of notifications) {
+          const existing = state.notificationStates.find((s) => s.notificationKey === n.id)
+          if (existing) {
+            const updated = { ...existing, read: true, dismissed: true }
+            await notificationStatesAPI.update(existing.id, updated)
+            dispatch({ type: actionTypes.UPSERT_NOTIF_STATE, payload: updated })
+          } else {
+            const created = {
+              id: generateId('ns'),
+              notificationKey: n.id,
+              read: true,
+              dismissed: true,
+              userId: currentUser.email,
+            }
+            const res = await notificationStatesAPI.create(created)
+            dispatch({ type: actionTypes.UPSERT_NOTIF_STATE, payload: res || created })
+          }
+        }
+      },
 
       setTheme: (theme) => {
         const nextSettings = { ...state.settings, theme }

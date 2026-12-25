@@ -3,10 +3,12 @@ import { Link } from 'react-router-dom'
 import {
   ArrowRight,
   Calendar,
+  CheckCircle2,
   CreditCard,
   DollarSign,
   Plus,
   Target,
+  Trash2,
   TrendingDown,
   TrendingUp,
   Wallet,
@@ -50,6 +52,9 @@ export default function Dashboard() {
     addTransaction,
     updateTransaction,
     deleteTransaction,
+    updateBill,
+    deleteBill,
+    deleteSavingsGoal,
     isLoading,
   } = useFinance()
 
@@ -486,9 +491,40 @@ export default function Dashboard() {
                   .filter((b) => b.status !== 'paid')
                   .slice(0, 3)
                   .map((b) => (
-                    <div key={b.id} className="flex items-center justify-between text-xs">
-                      <span className="text-slate-200 truncate">{b.name}</span>
+                    <div key={b.id} className="flex items-center justify-between gap-2 text-xs">
+                      <span className="text-slate-200 truncate flex-1">{b.name}</span>
                       <span className="font-semibold text-amber-300">{formatCurrency(b.amount)}</span>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await updateBill({ ...b, status: 'paid', paidAt: new Date().toISOString().slice(0, 10) })
+                            toast.success(`"${b.name}" marked as paid!`)
+                          } catch {
+                            toast.error('Failed to update bill.')
+                          }
+                        }}
+                        className="p-1 rounded text-emerald-400 hover:bg-emerald-500/15"
+                        title="Mark as paid"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!window.confirm(`Delete bill "${b.name}"?`)) return
+                          try {
+                            await deleteBill(b.id)
+                            toast.success('Bill deleted.')
+                          } catch {
+                            toast.error('Failed to delete bill.')
+                          }
+                        }}
+                        className="p-1 rounded text-slate-400 hover:text-rose-400 hover:bg-rose-500/15"
+                        title="Delete bill"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     </div>
                   ))}
               </div>
@@ -544,11 +580,29 @@ export default function Dashboard() {
                       : 0
                   return (
                     <div key={goal.id} className="space-y-1.5">
-                      <div className="flex justify-between text-sm">
+                      <div className="flex justify-between items-center text-sm">
                         <span className="font-medium text-white truncate">{goal.name}</span>
-                        <span className="text-xs font-semibold text-emerald-400">
-                          {pct.toFixed(0)}%
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-semibold text-emerald-400">
+                            {pct.toFixed(0)}%
+                          </span>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (!window.confirm(`Delete savings goal "${goal.name}"?`)) return
+                              try {
+                                await deleteSavingsGoal(goal.id)
+                                toast.success('Goal deleted.')
+                              } catch {
+                                toast.error('Failed to delete goal.')
+                              }
+                            }}
+                            className="p-1 rounded text-slate-400 hover:text-rose-400 hover:bg-rose-500/15"
+                            title="Delete goal"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </div>
                       <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
                         <div

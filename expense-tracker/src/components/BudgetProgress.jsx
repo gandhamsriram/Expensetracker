@@ -60,13 +60,23 @@ export default function BudgetProgress({ onEdit, compact = false, budgetsOverrid
                   <span>{CATEGORY_EMOJI[budget.category] || '📊'}</span>
                   <span className="font-medium text-white truncate">{budget.category}</span>
                 </div>
-                <span
-                  className={`text-xs font-semibold ${
-                    isExceeded ? 'text-rose-400' : isWarning ? 'text-amber-300' : 'text-emerald-400'
-                  }`}
-                >
-                  {pct.toFixed(0)}%
-                </span>
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className={`text-xs font-semibold ${
+                      isExceeded ? 'text-rose-400' : isWarning ? 'text-amber-300' : 'text-emerald-400'
+                    }`}
+                  >
+                    {pct.toFixed(0)}%
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(budget)}
+                    className="p-1 rounded text-slate-400 hover:text-rose-400 hover:bg-rose-500/15"
+                    title="Delete budget"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
               <div className="h-2 w-full rounded-full bg-slate-800 overflow-hidden">
                 <div

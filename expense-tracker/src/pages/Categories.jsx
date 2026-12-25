@@ -52,7 +52,15 @@ export default function Categories() {
     setSaving(true)
     try {
       if (editing) {
-        await updateCustomCategory({ id: editing.id, ...form })
+        const oldName = editing.name
+        const newName = form.name.trim()
+        await updateCustomCategory({ id: editing.id, ...form, name: newName })
+        if (oldName && oldName !== newName) {
+          const affected = transactions.filter((t) => t.category === oldName)
+          for (const tx of affected) {
+            await updateTransaction({ ...tx, category: newName })
+          }
+        }
         toast.success('Category updated!')
       } else {
         await addCustomCategory(form)

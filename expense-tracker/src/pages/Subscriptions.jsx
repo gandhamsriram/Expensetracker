@@ -157,9 +157,26 @@ export default function Subscriptions() {
               <p className="flex items-center gap-1.5 text-xs text-slate-400 mb-4">
                 <Calendar className="h-3.5 w-3.5" /> Next renewal: {formatDate(sub.nextRenewalDate)}
               </p>
-              <div className="flex justify-end gap-2 pt-3 border-t border-white/10">
-                <button type="button" onClick={() => openEdit(sub)} className="p-2 rounded-lg text-slate-400 hover:text-indigo-300 hover:bg-indigo-500/15"><Pencil className="h-4 w-4" /></button>
-                <button type="button" onClick={() => handleDelete(sub)} className="p-2 rounded-lg text-slate-400 hover:text-rose-300 hover:bg-rose-500/15"><Trash2 className="h-4 w-4" /></button>
+              <div className="flex items-center justify-between gap-2 pt-3 border-t border-white/10">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const nextStatus = sub.status === 'paused' ? 'active' : 'paused'
+                    try {
+                      await updateSubscription({ ...sub, status: nextStatus })
+                      toast.success(`"${sub.name}" marked as ${nextStatus}.`)
+                    } catch {
+                      toast.error('Failed to update subscription status.')
+                    }
+                  }}
+                  className="rounded-lg bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-medium text-slate-200 transition"
+                >
+                  {sub.status === 'paused' ? 'Activate' : 'Pause'}
+                </button>
+                <div className="flex items-center gap-1">
+                  <button type="button" onClick={() => openEdit(sub)} className="p-2 rounded-lg text-slate-400 hover:text-indigo-300 hover:bg-indigo-500/15" title="Edit subscription"><Pencil className="h-4 w-4" /></button>
+                  <button type="button" onClick={() => handleDelete(sub)} className="p-2 rounded-lg text-slate-400 hover:text-rose-300 hover:bg-rose-500/15" title="Delete subscription"><Trash2 className="h-4 w-4" /></button>
+                </div>
               </div>
             </div>
           ))}

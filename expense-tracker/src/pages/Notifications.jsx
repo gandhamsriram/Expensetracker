@@ -4,8 +4,14 @@ import { toast } from 'react-toastify'
 import { useFinance } from '../context/FinanceContext.jsx'
 
 export default function Notifications() {
-  const { notifications, unreadCount, markNotificationRead, markAllNotificationsRead, dismissNotification } =
-    useFinance()
+  const {
+    notifications,
+    unreadCount,
+    markNotificationRead,
+    markAllNotificationsRead,
+    dismissNotification,
+    clearAllNotifications,
+  } = useFinance()
 
   const iconFor = (type) => {
     if (type === 'danger') return <AlertTriangle className="h-5 w-5 text-rose-400 shrink-0" />
@@ -24,19 +30,35 @@ export default function Notifications() {
           </p>
         </div>
 
-        {unreadCount > 0 && (
-          <button
-            type="button"
-            onClick={async () => {
-              await markAllNotificationsRead()
-              toast.success('All notifications marked as read.')
-            }}
-            className="glass-button-secondary inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium"
-          >
-            <CheckCheck className="h-4 w-4" />
-            Mark All as Read
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {unreadCount > 0 && (
+            <button
+              type="button"
+              onClick={async () => {
+                await markAllNotificationsRead()
+                toast.success('All notifications marked as read.')
+              }}
+              className="glass-button-secondary inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium"
+            >
+              <CheckCheck className="h-4 w-4" />
+              Mark All as Read
+            </button>
+          )}
+          {notifications.length > 0 && (
+            <button
+              type="button"
+              onClick={async () => {
+                if (!window.confirm('Clear all notifications?')) return
+                await clearAllNotifications()
+                toast.success('All notifications cleared.')
+              }}
+              className="inline-flex items-center gap-2 rounded-xl border border-rose-500/35 bg-rose-500/10 hover:bg-rose-500/20 px-4 py-2.5 text-sm font-medium text-rose-400 transition"
+            >
+              <Trash2 className="h-4 w-4" />
+              Clear All
+            </button>
+          )}
+        </div>
       </div>
 
       {notifications.length === 0 ? (
