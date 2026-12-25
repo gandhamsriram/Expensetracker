@@ -58,6 +58,7 @@ export const billsAPI = createResourceAPI('bills')
 export const subscriptionsAPI = createResourceAPI('subscriptions')
 export const customCategoriesAPI = createResourceAPI('customCategories')
 export const notificationStatesAPI = createResourceAPI('notificationStates')
+export const userPreferencesAPI = createResourceAPI('userPreferences')
 
 export const usersAPI = {
   ...createResourceAPI('users'),

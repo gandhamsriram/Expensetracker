@@ -9,6 +9,7 @@ import {
   subscriptionsAPI,
   customCategoriesAPI,
   notificationStatesAPI,
+  userPreferencesAPI,
 } from '../services/api.js'
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '../constants.js'
 import { formatCurrency, setActiveCurrency } from '../utils/format.js'
@@ -237,6 +238,42 @@ export function FinanceProvider({ children }) {
     settings: loadSettings(null),
   })
   const autoGenRanForUser = useRef(null)
+  const prefRecordIdRef = useRef(null)
+
+  const persistPreferencesToDB = async (userEmail, nextSettings) => {
+    if (!userEmail) return
+    try {
+      const payload = {
+        userId: userEmail,
+        theme: nextSettings.theme === 'light' ? 'light' : 'dark',
+        currency: nextSettings.currency || 'INR',
+        overviewMode: nextSettings.overviewMode || 'monthly',
+        budgetAlerts: nextSettings.budgetAlerts !== false,
+        widgets: { ...DEFAULT_WIDGETS, ...(nextSettings.widgets || {}) },
+      }
+      if (prefRecordIdRef.current) {
+        await userPreferencesAPI.update(prefRecordIdRef.current, {
+          ...payload,
+          id: prefRecordIdRef.current,
+        })
+      } else {
+        const existingList = await userPreferencesAPI.getAll({ userId: userEmail }).catch(() => [])
+        const existing = (existingList || []).find((p) => p.userId === userEmail)
+        if (existing) {
+          prefRecordIdRef.current = existing.id
+          await userPreferencesAPI.update(existing.id, { ...payload, id: existing.id })
+        } else {
+          const newId = generateId('pref')
+          const created = await userPreferencesAPI.create({ ...payload, id: newId })
+          prefRecordIdRef.current = created?.id || newId
+        }
+      }
+    } catch (error) {
+      if (error.code !== 'ERR_NETWORK' && error.code !== 'ECONNREFUSED') {
+        console.error('Failed to persist user preferences to database', error)
+      }
+    }
+  }
 
   // Apply theme & currency globally whenever settings change
   useEffect(() => {
@@ -261,12 +298,13 @@ export function FinanceProvider({ children }) {
         dispatch({ type: actionTypes.RESET_ALL })
         setIsLoading(false)
         autoGenRanForUser.current = null
+        prefRecordIdRef.current = null
         return
       }
 
       setIsLoading(true)
       const userEmail = currentUser.email
-      const userSettings = loadSettings(userEmail)
+      let userSettings = loadSettings(userEmail)
       setActiveCurrency(userSettings.currency || 'INR')
 
       try {
@@ -279,6 +317,7 @@ export function FinanceProvider({ children }) {
           allSubs,
           allCats,
           allNotifStates,
+          allPrefs,
         ] = await Promise.all([
           transactionsAPI.getAll(),
           budgetsAPI.getAll(),
@@ -288,7 +327,25 @@ export function FinanceProvider({ children }) {
           subscriptionsAPI.getAll().catch(() => []),
           customCategoriesAPI.getAll().catch(() => []),
           notificationStatesAPI.getAll().catch(() => []),
+          userPreferencesAPI.getAll().catch(() => []),
         ])
+
+        const userPrefRecord = (allPrefs || []).find((p) => p.userId === userEmail)
+        if (userPrefRecord) {
+          prefRecordIdRef.current = userPrefRecord.id
+          userSettings = {
+            ...DEFAULT_SETTINGS,
+            theme: userPrefRecord.theme === 'light' ? 'light' : 'dark',
+            currency: userPrefRecord.currency || 'INR',
+            overviewMode: userPrefRecord.overviewMode || 'monthly',
+            budgetAlerts: userPrefRecord.budgetAlerts !== false,
+            widgets: { ...DEFAULT_WIDGETS, ...(userPrefRecord.widgets || {}) },
+          }
+          setActiveCurrency(userSettings.currency)
+          saveSettings(userEmail, userSettings)
+        } else {
+          prefRecordIdRef.current = null
+        }
 
         let userTransactions = (allTransactions || []).filter((t) => t.userId === userEmail)
         const userBudgets = (allBudgets || []).filter((b) => b.userId === userEmail)
@@ -1186,8 +1243,23 @@ export function FinanceProvider({ children }) {
         }
       },
 
-      setTheme: (theme) => dispatch({ type: actionTypes.UPDATE_SETTINGS, payload: { theme } }),
-      updateSettings: (updates) => dispatch({ type: actionTypes.UPDATE_SETTINGS, payload: updates }),
+      setTheme: (theme) => {
+        const nextSettings = { ...state.settings, theme }
+        dispatch({ type: actionTypes.UPDATE_SETTINGS, payload: { theme } })
+        persistPreferencesToDB(currentUser?.email, nextSettings)
+      },
+      updateSettings: (updates) => {
+        const nextSettings = {
+          ...state.settings,
+          ...updates,
+          widgets: {
+            ...state.settings.widgets,
+            ...(updates.widgets || {}),
+          },
+        }
+        dispatch({ type: actionTypes.UPDATE_SETTINGS, payload: updates })
+        persistPreferencesToDB(currentUser?.email, nextSettings)
+      },
       resetAll: async () => {
         if (!currentUser?.email) return
         await Promise.all([

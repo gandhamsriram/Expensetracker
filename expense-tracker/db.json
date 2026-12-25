@@ -67,5 +67,6 @@
   "bills": [],
   "subscriptions": [],
   "customCategories": [],
-  "notificationStates": []
+  "notificationStates": [],
+  "userPreferences": []
 }
