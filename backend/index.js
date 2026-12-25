@@ -38,11 +38,31 @@ app.use(
 )
 app.use(express.json())
 
+// Ensure MongoDB Atlas connection is active and reused across serverless invocations
+app.use(async (_req, res, next) => {
+  try {
+    await connectDB()
+    return next()
+  } catch (err) {
+    console.error('MongoDB connection error:', err.message)
+    return res.status(500).json({ message: 'Database connection failed' })
+  }
+})
+
 // Health Check
 app.get('/health', (_req, res) => {
   res.json({
     status: 'ok',
     database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
+  })
+})
+
+// Root status route
+app.get('/', (_req, res) => {
+  res.json({
+    service: 'Expense Tracker API',
+    status: 'running',
+    health: '/health',
   })
 })
 
@@ -60,17 +80,18 @@ app.use('/customCategories', createResourceRouter(CustomCategory, 'customCategor
 app.use('/notificationStates', createResourceRouter(NotificationState, 'notificationStates'))
 app.use('/userPreferences', createResourceRouter(UserPreference, 'userPreferences'))
 
-async function start() {
-  if (!process.env.JWT_SECRET) {
-    throw new Error('Missing JWT_SECRET environment variable')
-  }
-  await connectDB()
-  app.listen(PORT, () => {
-    console.log(`Expense Tracker API listening on port ${PORT}`)
-  })
+// Start local server only when not running inside Vercel serverless
+if (!process.env.VERCEL) {
+  connectDB()
+    .then(() => {
+      app.listen(PORT, () => {
+        console.log(`Expense Tracker API listening on port ${PORT}`)
+      })
+    })
+    .catch((err) => {
+      console.error('Failed to start server:', err)
+      process.exit(1)
+    })
 }
 
-start().catch((err) => {
-  console.error('Failed to start server:', err)
-  process.exit(1)
-})
+export default app
