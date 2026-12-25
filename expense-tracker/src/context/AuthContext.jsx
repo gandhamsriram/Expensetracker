@@ -19,7 +19,7 @@ export function AuthProvider({ children }) {
           // Verify user still exists in API
           try {
             const allUsers = await usersAPI.getAll()
-            const foundUser = allUsers.find((u) => u.email === user.email && u.password === user.password)
+            const foundUser = allUsers.find((u) => u.email === user.email)
             if (foundUser) {
               setCurrentUser({ name: foundUser.name, email: foundUser.email })
             } else {
