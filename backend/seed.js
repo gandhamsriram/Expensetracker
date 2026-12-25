@@ -3,6 +3,7 @@ import fs from 'fs'
 import path from 'path'
 import mongoose from 'mongoose'
 import bcrypt from 'bcryptjs'
+import { connectDB } from './config/db.js'
 import {
   User,
   Transaction,
@@ -14,18 +15,21 @@ import {
   CustomCategory,
   NotificationState,
   UserPreference,
-} from './models.js'
+} from './models/index.js'
 
 async function seed() {
-  if (!process.env.MONGO_URI) {
-    console.error('Missing MONGO_URI in server/.env')
-    process.exit(1)
+  const candidates = [
+    path.resolve(process.cwd(), 'db.json'),
+    path.resolve(process.cwd(), '../frontend/db.json'),
+  ]
+  const dbPath = candidates.find((p) => fs.existsSync(p))
+  if (!dbPath) {
+    console.log('No db.json file found to migrate. Exiting safely.')
+    return
   }
-  const dbPath = path.resolve(process.cwd(), '../db.json')
-  const raw = JSON.parse(fs.readFileSync(dbPath, 'utf-8'))
 
-  await mongoose.connect(process.env.MONGO_URI)
-  console.log('Connected to MongoDB Atlas for migration...')
+  const raw = JSON.parse(fs.readFileSync(dbPath, 'utf-8'))
+  await connectDB()
 
   for (const u of raw.users || []) {
     const email = u.email.toLowerCase().trim()
